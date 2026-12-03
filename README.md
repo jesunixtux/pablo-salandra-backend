@@ -48,6 +48,8 @@ El registro público crea solo estudiantes. Para cargar un docente ficticio con 
 
 Hay cuatro roles. STUDENT solo accede a sus bitácoras y registros; TEACHER gestiona sus cursos y revisa las entregas asignadas; COORDINATOR consulta bitácoras y entregas enviadas de todos los cursos; ADMIN crea cuentas y activa o desactiva usuarios mediante `/api/admin/users`, sin editar contenido académico. El registro público solo crea estudiantes. `PUT /api/auth/me` cambia el nombre visible de la cuenta autenticada.
 
+`GET /api/teacher/students` devuelve solo estudiantes activos de los cursos asignados al docente autenticado. Android lo utiliza para mostrar el padrón real al asignar bitácoras y calcular participación en una instalación nueva.
+
 `POST /api/auth/password-reset/request` solicita un código de 15 minutos y `POST /api/auth/password-reset/confirm` lo consume para cambiar la contraseña y revocar sesiones anteriores. Con `dev` o `test` el código se escribe en un buzón local fuera del repositorio (`DEV_RECOVERY_MAILBOX_DIR`); sin esos perfiles la solicitud responde 503 hasta configurar un transporte de correo. Nunca se devuelve el código en la API.
 
 | Recurso | Operaciones |
@@ -55,6 +57,7 @@ Hay cuatro roles. STUDENT solo accede a sus bitácoras y registros; TEACHER gest
 | `/api/notebooks` | `GET`, `POST`; `GET/PUT/DELETE /{id}`; `POST /{id}/publish`, `POST /{id}/close`; `PUT /{id}/reminders`; `GET /{id}/participation` |
 | `/api/student-entries` | `GET`, `POST`; `GET/PUT/DELETE /{id}`; `POST /{id}/submit`; `PUT /{id}/review` |
 | `/api/evidences` | `POST` multipart; `GET /{id}` |
+| `/api/teacher/students` | `GET` para docentes de cursos asignados |
 
 La creación de bitácoras y registros, y la subida de evidencias, requieren `Idempotency-Key` único por operación. Las modificaciones, publicación, cierre, recordatorios y revisión requieren `If-Match` con el valor `updatedAt` leído antes. Una versión obsoleta devuelve `412`; una clave reutilizada con otro contenido devuelve `409`. Consulta cuerpos, permisos y límites en [BACKEND-MIGRACION-DSY1105.md](BACKEND-MIGRACION-DSY1105.md).
 

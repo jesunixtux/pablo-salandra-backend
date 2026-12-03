@@ -69,6 +69,18 @@ class PabloSalandraBackendApplicationTests {
             .andReturn().getResponse().getStatus());
 
         String studentToken = register(studentEmail, COURSE);
+        String otherCourseEmail = "other-course-" + suffix + "@example.test";
+        register(otherCourseEmail, "6° Básico A");
+        JsonNode roster = read(mvc.perform(get("/api/teacher/students")
+            .header("Authorization", bearer(teacherToken)))
+            .andExpect(status().isOk()).andReturn());
+        assertTrue(roster.isArray());
+        assertTrue(java.util.stream.StreamSupport.stream(roster.spliterator(), false)
+            .anyMatch(student -> studentEmail.equals(student.get("email").asText())));
+        assertFalse(java.util.stream.StreamSupport.stream(roster.spliterator(), false)
+            .anyMatch(student -> otherCourseEmail.equals(student.get("email").asText())));
+        mvc.perform(get("/api/teacher/students").header("Authorization", bearer(studentToken)))
+            .andExpect(status().isForbidden());
         mvc.perform(get("/api/auth/me").header("Authorization", bearer(studentToken)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("STUDENT"));
         mvc.perform(post("/api/notebooks").header("Authorization", bearer(studentToken))
