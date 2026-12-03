@@ -1,6 +1,7 @@
 package cl.duoc.pablo_salandra_backend;
 
 import cl.duoc.pablo_salandra_backend.auth.TeacherAssignmentEntity;
+import cl.duoc.pablo_salandra_backend.auth.AuthService;
 import cl.duoc.pablo_salandra_backend.auth.TeacherAssignmentRepository;
 import cl.duoc.pablo_salandra_backend.auth.UserEntity;
 import cl.duoc.pablo_salandra_backend.auth.UserRepository;
@@ -8,6 +9,8 @@ import cl.duoc.pablo_salandra_backend.devdata.DemoDataLoader;
 import cl.duoc.pablo_salandra_backend.studententry.StudentEntryEntity;
 import cl.duoc.pablo_salandra_backend.studententry.StudentEntryRepository;
 import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 
@@ -30,9 +34,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.datasource.username=${TEST_DB_USER:sa}",
     "spring.datasource.password=${TEST_DB_PASSWORD:}",
     "spring.flyway.baseline-on-migrate=false",
-    "app.evidence-dir=build/test-evidences"
+    "app.evidence-dir=build/test-evidences",
+    "app.recovery.mailbox-dir=build/test-mailbox"
 })
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class PabloSalandraBackendApplicationTests {
     private static final String COURSE = "5° Básico A";
     private static final String SUBJECT = "Matemática";
@@ -349,6 +355,80 @@ class PabloSalandraBackendApplicationTests {
                 "content", "Contenido", "activity", "Actividad", "learning", "Aprendizaje",
                 "isDraft", false))))
             .andExpect(status().isOk());
+    }
+
+    @Test
+    void coordinatorAdminProfileAndLocalRecovery() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String adminEmail = "admin-" + suffix + "@example.test";
+        String teacherEmail = "teacher-" + suffix + "@example.test";
+        String coordinatorEmail = "coordinator-" + suffix + "@example.test";
+        UserEntity admin = users.save(new UserEntity("Administración Ficticia", adminEmail,
+            passwords.encode(PASSWORD), "ADMIN", null));
+        UserEntity teacher = users.save(new UserEntity("Docente Ficticia", teacherEmail,
+            passwords.encode(PASSWORD), "TEACHER", null));
+        assignments.save(new TeacherAssignmentEntity(teacher.getId(), COURSE, SUBJECT));
+        String adminToken = login(adminEmail, PASSWORD);
+        String teacherToken = login(teacherEmail, PASSWORD);
+        JsonNode notebook = read(mvc.perform(post("/api/notebooks")
+            .header("Authorization", bearer(teacherToken))
+            .header("Idempotency-Key", UUID.randomUUID().toString())
+            .contentType(MediaType.APPLICATION_JSON).content(notebookInput()))
+            .andExpect(status().isCreated()).andReturn());
+        long notebookId = notebook.get("id").asLong();
+
+        mvc.perform(get("/api/notebooks").header("Authorization", bearer(adminToken)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(post("/api/notebooks").header("Authorization", bearer(adminToken))
+            .header("Idempotency-Key", UUID.randomUUID().toString())
+            .contentType(MediaType.APPLICATION_JSON).content(notebookInput()))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/users").header("Authorization", bearer(teacherToken)))
+            .andExpect(status().isForbidden());
+
+        JsonNode coordinator = read(mvc.perform(post("/api/admin/users")
+            .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+            .content(payload(Map.of("name", "Coordinación Ficticia", "email", coordinatorEmail,
+                "password", PASSWORD, "role", "COORDINATOR", "assignments", java.util.List.of()))))
+            .andExpect(status().isCreated()).andReturn());
+        String coordinatorToken = login(coordinatorEmail, PASSWORD);
+        mvc.perform(get("/api/notebooks/" + notebookId)
+            .header("Authorization", bearer(coordinatorToken))).andExpect(status().isOk());
+        mvc.perform(post("/api/notebooks/" + notebookId + "/publish")
+            .header("Authorization", bearer(coordinatorToken))
+            .header("If-Match", notebook.get("updatedAt").asText()))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/users").header("Authorization", bearer(coordinatorToken)))
+            .andExpect(status().isForbidden());
+        mvc.perform(put("/api/auth/me").header("Authorization", bearer(coordinatorToken))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(payload(Map.of("name", "Coordinación Renombrada"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Coordinación Renombrada"));
+
+        mvc.perform(put("/api/admin/users/" + coordinator.get("id").asLong() + "/active")
+            .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+            .content(payload(Map.of("active", false)))).andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").header("Authorization", bearer(coordinatorToken)))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content(payload(Map.of("email", coordinatorEmail, "password", PASSWORD))))
+            .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/auth/password-reset/request").contentType(MediaType.APPLICATION_JSON)
+            .content(payload(Map.of("email", teacherEmail)))).andExpect(status().isNoContent());
+        String message = Files.readString(Path.of("build/test-mailbox",
+            AuthService.hash(teacherEmail) + ".txt"));
+        String code = message.split("Código: ")[1].split("\n")[0];
+        mvc.perform(post("/api/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+            .content(payload(Map.of("token", code, "password", "NuevaClaveFicticia123!"))))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").header("Authorization", bearer(teacherToken)))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+            .content(payload(Map.of("token", code, "password", PASSWORD))))
+            .andExpect(status().isBadRequest());
+        login(teacherEmail, "NuevaClaveFicticia123!");
     }
 
     private String notebookInput() throws Exception {

@@ -1,6 +1,6 @@
 # Bitácora DSY1105 — backend
 
-API Spring Boot 4.1.2, Java 21 y base de datos compatible (MySQL, MariaDB de XAMPP o H2 en modo independiente) para bitácoras mensuales de 5° a 8° Básico. La API escucha en `127.0.0.1:8090` y usa la base `bitacora` en `127.0.0.1:3306` de forma predeterminada. La aplicación Android aún usa autenticación y almacenamiento locales; su sincronización remota está desactivada.
+API Spring Boot 4.1.2, Java 21 y base de datos compatible (MySQL, MariaDB de XAMPP o H2 en modo independiente) para bitácoras mensuales de 5° a 8° Básico. La API escucha en `127.0.0.1:8090` y usa la base `bitacora` en `127.0.0.1:3306` de forma predeterminada. Android consume esta API y mantiene Room como caché y para borradores sin conexión.
 
 ## Iniciar
 
@@ -21,9 +21,10 @@ automático de motor si una conexión falla: se usa siempre el perfil indicado.
 | `mysql` | MySQL tradicional | `jdbc:mysql://127.0.0.1:3306/bitacora` |
 | `xampp` | MariaDB de XAMPP (conector `jdbc:mariadb:`) | `jdbc:mariadb://127.0.0.1:3306/bitacora` |
 | `standalone` | H2 en archivo (`./data/bitacora.mv.db`), sin servidor | sin configuración |
-| `dev` | Solo datos: 30 cuentas ficticias; se combina con los tres anteriores | respeta el perfil del motor |
+| `dev` | Datos ficticios y buzón local de recuperación; se activa explícitamente | `bitacora_dsy1105_dev` con el perfil `dev` solo |
 
 ```bash
+SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
 SPRING_PROFILES_ACTIVE=dev,xampp DB_NAME=bitacora_dsy1105_dev ./gradlew bootRun
 SPRING_PROFILES_ACTIVE=dev,standalone ./gradlew bootRun
 ```
@@ -45,6 +46,10 @@ El registro público crea solo estudiantes. Para cargar un docente ficticio con 
 
 `POST /api/auth/register` recibe `name`, `email`, `password`, `course`. `POST /api/auth/login` recibe `email`, `password`. Ambos devuelven `token`, `expiresAt` y `user`. Envía `Authorization: Bearer <token>` para el resto de la API. `GET /api/auth/me` devuelve la identidad; `POST /api/auth/logout` revoca la sesión. Los tokens expiran en 12 horas.
 
+Hay cuatro roles. STUDENT solo accede a sus bitácoras y registros; TEACHER gestiona sus cursos y revisa las entregas asignadas; COORDINATOR consulta bitácoras y entregas enviadas de todos los cursos; ADMIN crea cuentas y activa o desactiva usuarios mediante `/api/admin/users`, sin editar contenido académico. El registro público solo crea estudiantes. `PUT /api/auth/me` cambia el nombre visible de la cuenta autenticada.
+
+`POST /api/auth/password-reset/request` solicita un código de 15 minutos y `POST /api/auth/password-reset/confirm` lo consume para cambiar la contraseña y revocar sesiones anteriores. Con `dev` o `test` el código se escribe en un buzón local fuera del repositorio (`DEV_RECOVERY_MAILBOX_DIR`); sin esos perfiles la solicitud responde 503 hasta configurar un transporte de correo. Nunca se devuelve el código en la API.
+
 | Recurso | Operaciones |
 | --- | --- |
 | `/api/notebooks` | `GET`, `POST`; `GET/PUT/DELETE /{id}`; `POST /{id}/publish`, `POST /{id}/close`; `PUT /{id}/reminders`; `GET /{id}/participation` |
@@ -62,4 +67,4 @@ La creación de bitácoras y registros, y la subida de evidencias, requieren `Id
 
 Las pruebas usan H2 en modo MySQL por defecto. Para repetirlas en una base MySQL **de prueba independiente**, configura `TEST_DB_URL`, `TEST_DB_USER` y `TEST_DB_PASSWORD` y ejecuta `./gradlew clean test`. No apuntes `TEST_DB_URL` a `bitacora`: las pruebas insertan cuentas y datos ficticios.
 
-En el emulador Android, el Mac es `10.0.2.2` y la API está en el puerto `8090`. La app todavía tiene URL local `:8080` e integración remota desactivada; cambiarla y activar el cliente corresponde a la siguiente etapa. Para un teléfono físico en una red confiable, configura `SERVER_ADDRESS` con la interfaz del Mac y usa su IP local en Android. No expongas esta API HTTP con tokens Bearer a Internet.
+En el emulador Android, el Mac es `10.0.2.2` y la API está en el puerto `8090`. Para un teléfono físico en una red confiable, configura `SERVER_ADDRESS` con la interfaz del Mac y usa su IP local en Android. No expongas esta API HTTP con tokens Bearer a Internet.

@@ -39,4 +39,7 @@ public class UserEntity {
     public String getCourse() { return course; }
     public boolean isActive() { return active; }
     public long getCreatedAt() { return createdAt; }
+    public void rename(String newName) { this.name = newName; }
+    public void setActive(boolean active) { this.active = active; }
+    public void changePassword(String passwordHash) { this.passwordHash = passwordHash; }
 }

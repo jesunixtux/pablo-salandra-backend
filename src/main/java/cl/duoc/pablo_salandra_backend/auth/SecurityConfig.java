@@ -28,7 +28,8 @@ public class SecurityConfig {
                 (request, response, exception) -> response.sendError(401)))
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                .requestMatchers("/api/auth/register", "/api/auth/login",
+                    "/api/auth/password-reset/request", "/api/auth/password-reset/confirm").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(new BearerTokenFilter(sessions, users),
                 UsernamePasswordAuthenticationFilter.class)

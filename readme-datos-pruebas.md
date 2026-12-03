@@ -2,7 +2,7 @@
 
 Este entorno carga datos únicamente cuando Spring Boot se inicia con el perfil explícito `dev`. El perfil normal no contiene el cargador y continúa usando la base `bitacora`. El perfil `dev` usa por defecto la base independiente `bitacora_dsy1105_dev` y la carpeta privada `${user.home}/.local/share/pablo-salandra-backend/demo-evidences`.
 
-`dev` se combina con cualquiera de los tres perfiles de motor, poniendo el motor al final: `dev,mysql`, `dev,xampp` (MariaDB de XAMPP) o `dev,standalone` (H2 en archivo `./data/bitacora`, sin servidor). En Windows hay scripts `Iniciar-MySQL.bat`, `Iniciar-XAMPP.bat` e `Iniciar-Standalone.bat` que ya usan esa combinación; ver [README-INSTALACION-WINDOWS-XAMPP.md](README-INSTALACION-WINDOWS-XAMPP.md).
+`dev` puede combinarse con un perfil de motor: `dev,mysql`, `dev,xampp` (MariaDB de XAMPP) o `dev,standalone` (H2 en archivo `./data/bitacora`, sin servidor). Si se combina con `mysql` o `xampp`, define `DB_NAME=bitacora_dsy1105_dev` para mantener la demo en una base aislada. En Windows hay scripts `Iniciar-MySQL.bat`, `Iniciar-XAMPP.bat` e `Iniciar-Standalone.bat`; ver [README-INSTALACION-WINDOWS-XAMPP.md](README-INSTALACION-WINDOWS-XAMPP.md).
 
 ## Requisitos e inicio
 
@@ -31,8 +31,9 @@ Variables opcionales del perfil:
 | --- | --- |
 | `DEV_DB_URL` | URL de una base MySQL de desarrollo independiente |
 | `DEV_DB_USER` / `DEV_DB_PASSWORD` | Credenciales de esa base de desarrollo |
-| `DEMO_PASSWORD` | Contraseña común de las 30 cuentas ficticias |
+| `DEMO_PASSWORD` | Contraseña común de las 32 cuentas ficticias |
 | `DEMO_EVIDENCE_DIR` | Directorio aislado para los dos archivos demo |
+| `DEV_RECOVERY_MAILBOX_DIR` | Buzón aislado de códigos de recuperación para desarrollo |
 
 La contraseña predeterminada es `DemoDSY1105!` y sirve exclusivamente para esta demostración local. Para definir otra sin guardarla en Git:
 
@@ -44,7 +45,7 @@ Si las cuentas ya existen, el cargador no cambia sus hashes. Usa la misma `DEMO_
 
 ## Cuentas y datos esperados
 
-El perfil crea 30 cuentas (6 docentes y 24 estudiantes, cuatro por curso). La lista completa de correos, roles, cursos y la contraseña exclusivamente local está en `cuentaa-de-ejemplos.txt`.
+El perfil crea 32 cuentas (6 docentes, 24 estudiantes, Coordinación y Administración). La lista completa de correos, roles, cursos y la contraseña exclusivamente local está en `cuentaa-de-ejemplos.txt`.
 
 Todos los correos usan el dominio reservado `.test` y no pertenecen a personas reales.
 
@@ -56,6 +57,10 @@ Todos los correos usan el dominio reservado `.test` y no pertenecen a personas r
 | `benjamin.5a@demo.dsy1105.test` | STUDENT | 5° Básico A |
 | `camila.6a@demo.dsy1105.test` | STUDENT | 6° Básico A |
 | `diego.6a@demo.dsy1105.test` | STUDENT | 6° Básico A |
+| `coordinacion@demo.dsy1105.test` | COORDINATOR | Lectura de bitácoras y entregas enviadas de todos los cursos |
+| `administracion@demo.dsy1105.test` | ADMIN | Gestión de cuentas y activación |
+
+La recuperación de contraseña en `dev` usa un buzón local fuera de Git, en `${user.home}/.local/share/pablo-salandra-backend/dev-mailbox` por defecto. Solicita un código con `POST /api/auth/password-reset/request` y búscalo en el archivo cuyo nombre es el SHA-256 del correo en minúsculas más `.txt`. Confírmalo con `POST /api/auth/password-reset/confirm`; dura 15 minutos, se usa una sola vez y revoca las sesiones anteriores. No hay envío SMTP en el perfil normal: responde 503 hasta configurar un transporte.
 
 El catálogo completo aceptado por el backend es:
 
@@ -172,5 +177,5 @@ Primero crea `bitacora_dsy1105_dev_2` con el mismo comando `CREATE DATABASE IF N
 
 - La API usa HTTP local; no transmitas estos tokens fuera de `127.0.0.1` o una red de desarrollo controlada.
 - Las fechas demo corresponden a octubre y noviembre de 2026 para probar la validación mensual.
-- La prueba automatizada verifica una segunda ejecución del cargador con los mismos IDs. El resultado esperado tras reiniciar es conservar 30 usuarios, 6 asignaciones, 3 bitácoras, 3 registros y 3 evidencias.
+- La prueba automatizada verifica una segunda ejecución del cargador con los mismos IDs. El resultado esperado tras reiniciar es conservar 32 usuarios, 6 asignaciones, 3 bitácoras, 3 registros y 3 evidencias.
 - El backend no incorpora un endpoint para borrar la demo. La restauración segura consiste en usar otra base de pruebas, sin operaciones destructivas.

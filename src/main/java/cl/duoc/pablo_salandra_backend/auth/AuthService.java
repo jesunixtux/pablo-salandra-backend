@@ -19,13 +19,18 @@ public class AuthService {
     private final UserSessionRepository sessions;
     private final TeacherAssignmentRepository assignments;
     private final PasswordEncoder passwords;
+    private final PasswordResetRepository resetRequests;
+    private final RecoveryMailbox mailbox;
 
     public AuthService(UserRepository users, UserSessionRepository sessions,
-            TeacherAssignmentRepository assignments, PasswordEncoder passwords) {
+            TeacherAssignmentRepository assignments, PasswordEncoder passwords,
+            PasswordResetRepository resetRequests, RecoveryMailbox mailbox) {
         this.users = users;
         this.sessions = sessions;
         this.assignments = assignments;
         this.passwords = passwords;
+        this.resetRequests = resetRequests;
+        this.mailbox = mailbox;
     }
 
     @Transactional
@@ -59,6 +64,48 @@ public class AuthService {
             .map(a -> new AssignmentDto(a.getCourse(), a.getSubject())).toList();
         return new UserDto(user.getId(), user.getName(), user.getEmail(), user.getRole(),
             user.getCourse(), user.isActive(), scoped);
+    }
+
+    @Transactional
+    public UserDto updateProfile(UserEntity user, String name) {
+        String trimmed = name.trim();
+        if (trimmed.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name required");
+        UserEntity locked = users.findLockedById(user.getId()).orElseThrow();
+        locked.rename(trimmed);
+        return identity(locked);
+    }
+
+    @Transactional
+    public void requestPasswordReset(String email) {
+        mailbox.ensureAvailable();
+        users.findByEmailIgnoreCase(email.trim()).filter(UserEntity::isActive).ifPresent(user -> {
+            byte[] bytes = new byte[32];
+            random.nextBytes(bytes);
+            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            long now = System.currentTimeMillis();
+            resetRequests.save(new PasswordResetRequest(hash(token), user.getId(), now,
+                now + 15L * 60 * 1000));
+            mailbox.send(user.getEmail(), token);
+        });
+    }
+
+    @Transactional
+    public void resetPassword(String token, String newPassword) {
+        PasswordResetRequest request = resetRequests.findLockedByHash(hash(token))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reset code"));
+        long now = System.currentTimeMillis();
+        if (request.getUsedAt() != null || request.getExpiresAt() <= now)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expired reset code");
+        UserEntity user = users.findLockedById(request.getUserId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reset code"));
+        if (!user.isActive()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reset code");
+        user.changePassword(passwords.encode(newPassword));
+        request.use(now);
+        revokeSessions(user.getId(), now);
+    }
+
+    public void revokeSessions(Long userId, long now) {
+        sessions.findByUserId(userId).forEach(session -> session.revoke(now));
     }
 
     private AuthResponse issueToken(UserEntity user) {

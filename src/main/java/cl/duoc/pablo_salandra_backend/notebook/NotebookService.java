@@ -167,6 +167,7 @@ public class NotebookService {
     }
 
     private boolean visibleTo(NotebookEntity notebook, UserEntity user) {
+        if ("COORDINATOR".equals(user.getRole())) return true;
         if ("TEACHER".equals(user.getRole())) return owns(notebook, user);
         if (!"STUDENT".equals(user.getRole()) || notebook.getPublishedAt() == null ||
                 !Objects.equals(notebook.getCourse(), user.getCourse())) return false;
@@ -233,7 +234,7 @@ public class NotebookService {
 
     private Notebook toDto(NotebookEntity n) {
         UserEntity viewer = current.get();
-        String visibleStudents = "TEACHER".equals(viewer.getRole()) ? n.getAssignedStudentEmails()
+        String visibleStudents = ("TEACHER".equals(viewer.getRole()) || "COORDINATOR".equals(viewer.getRole())) ? n.getAssignedStudentEmails()
             : emails(n.getAssignedStudentEmails()).isEmpty() ? "" : viewer.getEmail();
         return new Notebook(n.getId(), n.getTitle(), n.getPurpose(), n.getInstructions(),
             n.getQuestions(), n.getTeacherEmail(), n.getTeacherName(), n.getCreatedAt(),

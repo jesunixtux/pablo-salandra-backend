@@ -12,6 +12,12 @@ docente.historia.6b@demo.dsy1105.test | 6° Básico B | Historia y Geografía
 docente.ingles.7a@demo.dsy1105.test | 7° Básico A | Inglés
 docente.lenguaje.8a@demo.dsy1105.test | 8° Básico A | Lenguaje y Comunicación
 
+ROL COORDINACIÓN
+coordinacion@demo.dsy1105.test | Consulta global de bitácoras y entregas
+
+ROL ADMINISTRACIÓN
+administracion@demo.dsy1105.test | Gestión de cuentas y activación
+
 ROL ESTUDIANTE
 alba.5a@demo.dsy1105.test | 5° Básico A
 benjamin.5a@demo.dsy1105.test | 5° Básico A

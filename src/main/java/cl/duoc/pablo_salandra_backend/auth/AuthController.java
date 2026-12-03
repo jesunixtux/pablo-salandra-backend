@@ -1,9 +1,13 @@
 package cl.duoc.pablo_salandra_backend.auth;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,4 +48,26 @@ public class AuthController {
     public UserDto me() {
         return service.identity(current.get());
     }
+
+    @PutMapping("/me")
+    public UserDto updateMe(@Valid @RequestBody ProfileInput input) {
+        return service.updateProfile(current.get(), input.name());
+    }
+
+    @PostMapping("/password-reset/request")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void requestReset(@Valid @RequestBody ResetRequestInput input) {
+        service.requestPasswordReset(input.email());
+    }
+
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmReset(@Valid @RequestBody ResetConfirmInput input) {
+        service.resetPassword(input.token(), input.password());
+    }
+
+    public record ProfileInput(@NotBlank @Size(max = 255) String name) {}
+    public record ResetRequestInput(@NotBlank @Email String email) {}
+    public record ResetConfirmInput(@NotBlank String token,
+        @NotBlank @Size(min = 8, max = 100) String password) {}
 }

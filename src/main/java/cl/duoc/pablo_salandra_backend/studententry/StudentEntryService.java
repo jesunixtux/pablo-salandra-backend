@@ -170,6 +170,8 @@ public class StudentEntryService {
 
     private boolean visibleTo(StudentEntryEntity entry, UserEntity user) {
         if ("STUDENT".equals(user.getRole())) return owns(entry, user);
+        if ("COORDINATOR".equals(user.getRole())) return !entry.isDraft() && entry.getNotebookId() != null
+            && notebooks.existsById(entry.getNotebookId());
         if (!"TEACHER".equals(user.getRole()) || entry.isDraft()) return false;
         Long notebookId = entry.getNotebookId();
         if (notebookId == null) return false; // fila legacy huérfana: nunca visible

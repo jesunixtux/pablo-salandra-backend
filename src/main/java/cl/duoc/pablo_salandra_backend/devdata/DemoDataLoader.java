@@ -80,6 +80,8 @@ public class DemoDataLoader implements ApplicationRunner {
         UserEntity benjamin = user("Benjamín Demo", STUDENT_BENJAMIN, "STUDENT", "5° Básico A");
         UserEntity camila = user("Camila Demo", STUDENT_CAMILA, "STUDENT", "6° Básico A");
         UserEntity diego = user("Diego Demo", STUDENT_DIEGO, "STUDENT", "6° Básico A");
+        user("Coordinación Demo", "coordinacion@demo.dsy1105.test", "COORDINATOR", null);
+        user("Administración Demo", "administracion@demo.dsy1105.test", "ADMIN", null);
 
         UserEntity languageTeacher = user("Docente Clara Demo", "docente.lenguaje.5b@demo.dsy1105.test", "TEACHER", null);
         UserEntity historyTeacher = user("Docente Daniel Demo", "docente.historia.6b@demo.dsy1105.test", "TEACHER", null);
@@ -112,7 +114,7 @@ public class DemoDataLoader implements ApplicationRunner {
         fileEvidence(draft, alba, "PHOTO", "demo-foto.png", "image/png", "demo-photo.png", PHOTO);
         fileEvidence(reviewed, benjamin, "FILE", "demo-nota.txt", "text/plain", "demo-note.txt", NOTE);
         linkEvidence(submitted, camila, "https://example.test/dsy1105/evidencia-demo");
-        LOG.info("Datos ficticios DSY1105 listos: 6 docentes, 24 estudiantes, 3 bitácoras y 3 registros");
+        LOG.info("Datos ficticios DSY1105 listos: 6 docentes, 24 estudiantes, coordinación, administración, 3 bitácoras y 3 registros");
     }
 
     private java.util.List<StudentSeed> additionalStudents() {
